@@ -1,14 +1,11 @@
 import os
 import yfinance as yf
-from openai import OpenAI
 import requests
 
 # Secrets
-OPENAI_API_KEY = os.environ["OPENAI_API_KEY"]
 TELEGRAM_BOT_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 TELEGRAM_CHAT_ID = os.environ["TELEGRAM_CHAT_ID"]
 
-client = OpenAI(api_key=OPENAI_API_KEY)
 
 # Market Data
 symbols = {
@@ -38,36 +35,47 @@ for name, ticker in symbols.items():
 
 market_text = "\n".join(market_summary)
 
-prompt = f"""
-You are Puneeth Market Copilot.
+positive = 0
+negative = 0
 
-Analyze the following market data:
+for item in market_summary:
+
+    if "-" in item:
+        negative += 1
+    else:
+        positive += 1
+
+if positive > negative:
+    mood = "Bullish"
+elif negative > positive:
+    mood = "Bearish"
+else:
+    mood = "Neutral"
+
+report = f"""
+📈 Puneeth Market Copilot
+
+Market Mood: {mood}
+
+Global Snapshot
+----------------
 
 {market_text}
 
-Create:
+Today's Checklist
 
-1. Market Mood
-2. Key Observations
-3. Sectors likely strong
-4. Sectors likely weak
-5. Top 3 priorities for today
-6. Intraday checklist
+✅ Review overnight markets
 
-Keep under 400 words.
+✅ Monitor Gift Nifty
+
+✅ Wait for opening range
+
+✅ Focus on strong sectors
+
+✅ Risk maximum 1% per trade
+
+Keep emotions out of trading.
 """
-
-response = client.chat.completions.create(
-    model="gpt-4o-mini",
-    messages=[
-        {
-            "role": "user",
-            "content": prompt
-        }
-    ]
-)
-
-report = response.choices[0].message.content
 
 telegram_url = (
     f"https://api.telegram.org/bot"
