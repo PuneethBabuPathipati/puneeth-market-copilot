@@ -1,0 +1,6 @@
+openai
+requests
+yfinance
+feedparser
+pandas
+python-telegram-bot
