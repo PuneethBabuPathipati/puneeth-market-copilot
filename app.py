@@ -1,15 +1,12 @@
 import os
 import yfinance as yf
-from openai import OpenAI
-from save_history import save_market_data
 import requests
 
+from save_history import save_market_data
+
 # Secrets
-OPENAI_API_KEY = os.environ["OPENAI_API_KEY"]
 TELEGRAM_BOT_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 TELEGRAM_CHAT_ID = os.environ["TELEGRAM_CHAT_ID"]
-
-client = OpenAI(api_key=OPENAI_API_KEY)
 
 # Market Data
 symbols = {
@@ -24,51 +21,102 @@ symbols = {
 
 market_summary = []
 changes = {}
+
 for name, ticker in symbols.items():
-    data = yf.Ticker(ticker).history(period="2d")
 
-    if len(data) >= 2:
-        prev_close = data["Close"].iloc[-2]
-        latest_close = data["Close"].iloc[-1]
+    try:
+        data = yf.Ticker(ticker).history(period="2d")
 
-        change_pct = ((latest_close - prev_close) / prev_close) * 100
-        changes[name] = round(change_pct, 2)
+        if len(data) >= 2:
+
+            prev_close = data["Close"].iloc[-2]
+            latest_close = data["Close"].iloc[-1]
+
+            change_pct = (
+                (latest_close - prev_close)
+                / prev_close
+            ) * 100
+
+            change_pct = round(change_pct, 2)
+
+            changes[name] = change_pct
+
+            market_summary.append(
+                f"{name}: {change_pct}%"
+            )
+
+    except Exception as e:
+
         market_summary.append(
-            f"{name}: {change_pct:.2f}%"
+            f"{name}: Data unavailable"
         )
+
+        print(f"Error fetching {name}: {e}")
+
+# Save Historical Data
+
+save_market_data(
+    changes.get("S&P500", 0),
+    changes.get("NASDAQ", 0),
+    changes.get("DOW", 0),
+    changes.get("GOLD", 0),
+    changes.get("BRENT", 0),
+    changes.get("BITCOIN", 0)
+)
+
+# Basic Regime Detection
+
+positive_count = sum(
+    1 for value in changes.values() if value > 0
+)
+
+negative_count = sum(
+    1 for value in changes.values() if value < 0
+)
+
+if positive_count >= 5:
+    regime = "RISK ON"
+elif negative_count >= 5:
+    regime = "RISK OFF"
+else:
+    regime = "NEUTRAL"
 
 market_text = "\n".join(market_summary)
 
-prompt = f"""
-You are Puneeth Market Copilot.
+report = f"""
+📈 PUNEETH MARKET COPILOT
 
-Analyze the following market data:
+MARKET REGIME
+
+{regime}
+
+GLOBAL SNAPSHOT
+----------------
 
 {market_text}
 
-Create:
+WHY IT MATTERS
 
-1. Market Mood
-2. Key Observations
-3. Sectors likely strong
-4. Sectors likely weak
-5. Top 3 priorities for today
-6. Intraday checklist
+Current analysis is based on global market movement.
 
-Keep under 400 words.
+Memory collection is enabled.
+
+Historical data is now being stored for future analysis.
+
+TODAY'S TASKS
+
+✅ Review overnight markets
+
+✅ Check Gift Nifty before open
+
+✅ Observe first 15 min range
+
+✅ Focus on strongest sectors
+
+✅ Risk max 1% per trade
+
+Version: V0.2
 """
-
-response = client.chat.completions.create(
-    model="gpt-4o-mini",
-    messages=[
-        {
-            "role": "user",
-            "content": prompt
-        }
-    ]
-)
-
-report = response.choices[0].message.content
 
 telegram_url = (
     f"https://api.telegram.org/bot"
