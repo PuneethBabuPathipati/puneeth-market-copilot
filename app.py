@@ -1,7 +1,7 @@
 import os
 import yfinance as yf
 import requests
-
+from src.analyzers.regime_analyzer import determine_regime
 from save_history import save_market_data
 
 # Secrets
@@ -64,22 +64,15 @@ save_market_data(
     changes.get("BITCOIN", 0)
 )
 
-# Basic Regime Detection
+regime_result = determine_regime(changes)
 
-positive_count = sum(
-    1 for value in changes.values() if value > 0
+regime = regime_result["regime"]
+
+confidence = regime_result["confidence"]
+
+reasons = "\n".join(
+    [f"• {reason}" for reason in regime_result["reasons"]]
 )
-
-negative_count = sum(
-    1 for value in changes.values() if value < 0
-)
-
-if positive_count >= 5:
-    regime = "RISK ON"
-elif negative_count >= 5:
-    regime = "RISK OFF"
-else:
-    regime = "NEUTRAL"
 
 market_text = "\n".join(market_summary)
 
@@ -90,32 +83,31 @@ MARKET REGIME
 
 {regime}
 
+Confidence: {confidence}%
+
+Why:
+
+{reasons}
+
+--------------------------
+
 GLOBAL SNAPSHOT
-----------------
 
 {market_text}
 
-WHY IT MATTERS
+--------------------------
 
-Current analysis is based on global market movement.
+TODAY'S FOCUS
 
-Memory collection is enabled.
+1. Look for confirmation of regime.
 
-Historical data is now being stored for future analysis.
+2. Track Gift Nifty before market open.
 
-TODAY'S TASKS
+3. Identify strongest sectors.
 
-✅ Review overnight markets
+4. Avoid excessive positions before confirming trend.
 
-✅ Check Gift Nifty before open
-
-✅ Observe first 15 min range
-
-✅ Focus on strongest sectors
-
-✅ Risk max 1% per trade
-
-Version: V0.2
+Version: V0.3
 """
 
 telegram_url = (
