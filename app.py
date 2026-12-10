@@ -1,8 +1,13 @@
 import os
 import yfinance as yf
 import requests
-from src.analyzers.regime_analyzer import determine_regime
+
 from save_history import save_market_data
+
+from src.analyzers.regime_analyzer import determine_regime
+from src.collectors.news_collector import get_headlines
+from src.analyzers.event_analyzer import classify_event
+from src.storage.event_storage import save_events
 
 # Secrets
 TELEGRAM_BOT_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
@@ -22,6 +27,7 @@ symbols = {
 market_summary = []
 changes = {}
 
+# Collect Market Data
 for name, ticker in symbols.items():
 
     try:
@@ -54,7 +60,6 @@ for name, ticker in symbols.items():
         print(f"Error fetching {name}: {e}")
 
 # Save Historical Data
-
 save_market_data(
     changes.get("S&P500", 0),
     changes.get("NASDAQ", 0),
@@ -64,6 +69,7 @@ save_market_data(
     changes.get("BITCOIN", 0)
 )
 
+# Regime Analysis
 regime_result = determine_regime(changes)
 
 regime = regime_result["regime"]
@@ -74,8 +80,45 @@ reasons = "\n".join(
     [f"• {reason}" for reason in regime_result["reasons"]]
 )
 
+# News Collection
+headlines = get_headlines()
+
+events = []
+
+for headline in headlines:
+
+    category, importance = classify_event(
+        headline
+    )
+
+    events.append({
+        "headline": headline,
+        "category": category,
+        "importance": importance
+    })
+
+# Sort by importance
+events = sorted(
+    events,
+    key=lambda x: x["importance"],
+    reverse=True
+)
+
+# Top 5 Events
+top_events = events[:5]
+
+# Save Events
+save_events(top_events)
+
+# Build Event Text
+event_text = "\n".join([
+    f"• {event['headline']} ({event['importance']}/10)"
+    for event in top_events
+])
+
 market_text = "\n".join(market_summary)
 
+# Telegram Report
 report = f"""
 📈 PUNEETH MARKET COPILOT
 
@@ -91,6 +134,12 @@ Why:
 
 --------------------------
 
+TOP EVENTS
+
+{event_text}
+
+--------------------------
+
 GLOBAL SNAPSHOT
 
 {market_text}
@@ -99,15 +148,15 @@ GLOBAL SNAPSHOT
 
 TODAY'S FOCUS
 
-1. Look for confirmation of regime.
+1. Look for confirmation of regime
 
-2. Track Gift Nifty before market open.
+2. Track Gift Nifty before market open
 
-3. Identify strongest sectors.
+3. Identify strongest sectors
 
-4. Avoid excessive positions before confirming trend.
+4. Avoid excessive positions before confirming trend
 
-Version: V0.3
+Version: V0.4
 """
 
 telegram_url = (
