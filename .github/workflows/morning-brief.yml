@@ -27,18 +27,18 @@ jobs:
 
       - name: Run Copilot
         env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           python app.py
-          - name: Commit History
-            run: |
-              git config --global user.name "Puneeth Market Copilot"
-              git config --global user.email "copilot@github-actions.com"
 
-              git add history.csv
+      - name: Commit History
+        run: |
+          git config --global user.name "Puneeth Market Copilot"
+          git config --global user.email "copilot@github-actions.com"
 
-              git diff --staged --quiet || git commit -m "Update market history"
+          git add history.csv
 
-              git push
+          git diff --staged --quiet || git commit -m "Update market history"
+
+          git push
