@@ -1,6 +1,7 @@
 import os
 import yfinance as yf
 from openai import OpenAI
+from save_history import save_market_data
 import requests
 
 # Secrets
@@ -22,7 +23,7 @@ symbols = {
 }
 
 market_summary = []
-
+changes = {}
 for name, ticker in symbols.items():
     data = yf.Ticker(ticker).history(period="2d")
 
@@ -31,7 +32,7 @@ for name, ticker in symbols.items():
         latest_close = data["Close"].iloc[-1]
 
         change_pct = ((latest_close - prev_close) / prev_close) * 100
-
+        changes[name] = round(change_pct, 2)
         market_summary.append(
             f"{name}: {change_pct:.2f}%"
         )
